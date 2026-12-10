@@ -1,0 +1,70 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{graphicx}
+\begin{document}
+\title{Fine-Grained Bird Species Classification with Full Images and Bounding-Box Crops}
+\author{\IEEEauthorblockN{Junpu Li}
+\IEEEauthorblockA{University of Michigan, Ann Arbor\\DATASCI 507}}
+\maketitle
+\begin{abstract}
+This study compares ResNet-18 and ViT-B/16 on 50 categories from CUB-200-2011 using full images and annotated bounding-box crops. For each condition, I compare full fine-tuning with logistic regression on frozen features across three seeds. Cropping improves test accuracy in all 12 paired comparisons, with mean gains of 9.85 to 11.74 percentage points across configurations. The cropped ViT linear probe achieves the highest mean accuracy (78.52\%) and macro F1 (0.7839). Full fine-tuning improves both ResNet-18 conditions on average, while the linear probe has higher mean accuracy for ViT under both input conditions.
+\end{abstract}
+\section{Introduction}
+Bird species can share plumage patterns and body shapes, while pose, viewing distance, and background can vary within a species. CUB-200-2011 provides species labels and bounding boxes for studying these differences \cite{cub}. This project measures the effects of model architecture, bounding-box cropping, and fine-tuning on classification performance.
+
+ResNet uses residual connections to train convolutional networks \cite{resnet}. Vision Transformer applies attention to image patches \cite{vit}. BirdSAT investigated cross-view pretraining for bird identification \cite{birdsat}, and Prompt-CAM examined distinguishing visual traits learned by vision transformers \cite{promptcam}. This project compares two pretrained architectures and examines which species pairs remain difficult to classify.
+\section{Method}
+The subset covers 21 sparrows, 14 warblers, eight gulls, and seven vireos. Its 2,958 images include 1,499 official training images and 1,459 official test images. Inputs are the original image or the region inside the annotated bounding box. Both conditions use $224\times224$ inputs and ImageNet normalization.
+
+The experiment crosses two ImageNet-1K-pretrained backbones with the two input conditions. In each condition, one model uses logistic regression on standardized frozen features, and the other fine-tunes all layers with AdamW, a learning rate of $10^{-4}$, and cross-entropy. Each fine-tuning run lasts three epochs. The epoch with the highest validation accuracy is selected. Seeds 42, 123, and 2026 each define a stratified 80/20 train-validation split of the official training partition, shared across configurations. The official test set is used for final scoring and was also used in the preliminary proposal evaluation.
+
+Each fine-tuning run uses batches of 16 images. The linear probe fits its feature scaler and logistic regression on the training subset. Each configuration is evaluated on the same 1,459 test images. Accuracy and macro F1 are summarized by mean and sample standard deviation across seeds. Macro F1 weights each category equally. Paired differences compare cropping and fine-tuning under matched conditions. The within-group error share is the fraction of misclassified predictions whose true and predicted categories belong to the same named group. Feature extraction and classifier fitting are timed separately on a Colab Tesla T4 runtime.
+\section{Results}
+\subsection{Preliminary experiment}
+The proposal's full-image ResNet-18 run achieved 55.65\% test accuracy and 0.5537 macro F1. Its third-epoch training accuracy was 95.06\%. This gap motivated the frozen-feature comparator. The five most frequent directed errors occurred within the same named bird group. Three of the five involved gulls predicted as Western Gull.
+\subsection{Final comparisons}
+\begin{table}[t]
+\caption{Test performance across three seeds (mean $\pm$ sample SD). Accuracy is given in percent.}
+\label{tab:results}
+\centering
+\footnotesize
+\begin{tabular}{lllcc}
+\hline
+Model & Input & Method & Accuracy & Macro F1 \\
+\hline
+ResNet-18 & Full & Probe & $54.03\pm0.58$ & $0.5392\pm0.0068$ \\
+ResNet-18 & Full & Tune & $57.41\pm1.30$ & $0.5667\pm0.0158$ \\
+ResNet-18 & Crop & Probe & $63.88\pm0.61$ & $0.6376\pm0.0056$ \\
+ResNet-18 & Crop & Tune & $69.16\pm0.73$ & $0.6844\pm0.0098$ \\
+ViT-B/16 & Full & Probe & $67.33\pm0.52$ & $0.6703\pm0.0056$ \\
+ViT-B/16 & Full & Tune & $66.58\pm3.63$ & $0.6625\pm0.0299$ \\
+ViT-B/16 & Crop & Probe & $\mathbf{78.52}\pm0.52$ & $\mathbf{0.7839}\pm0.0054$ \\
+ViT-B/16 & Crop & Tune & $76.99\pm3.22$ & $0.7610\pm0.0347$ \\
+\hline
+\end{tabular}
+\end{table}
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{accuracy.pdf}
+\caption{Mean test accuracy by backbone, image condition, and adaptation method. Error bars show sample standard deviations across the three seeds.}
+\label{fig:accuracy}
+\end{figure}
+Table~\ref{tab:results} and Fig.~\ref{fig:accuracy} summarize all 24 evaluations. For ResNet-18, cropping increases mean accuracy by 9.85 percentage points for the probe and 11.74 points for fine-tuning. The corresponding gains for ViT are 11.19 and 10.42 points. Across individual seeds, all 12 crop-minus-full differences are positive and range from 7.95 to 13.50 points. ViT also has higher mean accuracy than ResNet-18 in all four matched input and adaptation conditions.
+
+Fine-tuning improves mean ResNet-18 accuracy by 3.38 points on full images and 5.28 on crops. For ViT, mean accuracy decreases by 0.75 and 1.53 points, respectively. The cropped ViT fine-tuning runs vary more across seeds (3.22 points SD) than the probe (0.52 points SD). The best single fine-tuning run reaches about 80.6\%, so the ordering depends on whether performance is judged by one run or the average. The sample of three seeds supports a descriptive comparison.
+
+For cropped ViT, frozen-feature extraction over the official training partition took 23.90 seconds once, followed by 1.80 seconds on average to fit each probe. Fine-tuning averaged 162.94 seconds per seed, including validation. Test feature extraction for the probe took 23.48 seconds and was shared across seeds, compared with 22.91 seconds per fine-tuned model for test scoring. These timings describe the observed runtime and depend on whether feature extraction is shared.
+
+\newpage
+\subsection{Species confusions}
+Across configurations, mean within-group error shares range from 80.86\% to 92.24\%. For the cropped ViT probe, 89.38\% of errors on average remain within the true bird group. Its most frequent directed mistakes include California Gull predicted as Western Gull (23 predictions) and Tree Sparrow predicted as House Sparrow (22). Cropped ViT fine-tuning predicts Warbling Vireo for Philadelphia Vireo 41 times. These counts pool the three evaluations of the same test images. They suggest that removing background still leaves substantial difficulty in distinguishing species within visually similar groups.
+\section{Conclusion}
+Annotated crops improved accuracy across both architectures and both adaptation methods. The cropped ViT probe offered the best average performance among the tested configurations, reaching 78.52\% accuracy and 0.7839 macro F1 with lower fitting cost than the corresponding fine-tuned model. ResNet-18, by contrast, benefited from full fine-tuning under both image conditions. These findings apply to the selected categories and training schedule. Crops require annotated boxes and change both background content and apparent bird scale. The same test split was inspected in the proposal, and Caltech notes possible overlap between CUB and ImageNet \cite{cubsite}. An independent bird-image dataset and detector-generated crops would help evaluate performance outside this benchmark.
+\begin{thebibliography}{00}
+\bibitem{cub} C. Wah, S. Branson, P. Welinder, P. Perona, and S. Belongie, The Caltech-UCSD Birds-200-2011 Dataset, California Institute of Technology, Tech. Rep., 2011.
+\bibitem{resnet} K. He, X. Zhang, S. Ren, and J. Sun, Deep residual learning for image recognition, in \emph{Proc. CVPR}, 2016, pp. 770--778.
+\bibitem{vit} A. Dosovitskiy et al., An image is worth 16x16 words: Transformers for image recognition at scale, in \emph{Proc. ICLR}, 2021.
+\bibitem{birdsat} S. Sastry, S. Khanal, A. Dhakal, D. Huang, and N. Jacobs, BirdSAT: Cross-view contrastive masked autoencoders for bird species classification and mapping, in \emph{Proc. WACV}, 2024, pp. 7136--7145.
+\bibitem{promptcam} A. Chowdhury et al., Prompt-CAM: Making vision transformers interpretable for fine-grained analysis, in \emph{Proc. CVPR}, 2025, pp. 4375--4385.
+\bibitem{cubsite} Caltech Vision Lab, CUB-200-2011 dataset page. [Online]. Available: \texttt{vision.caltech.edu/datasets/cub\_200\_2011/}
+\end{thebibliography}
+\end{document}
